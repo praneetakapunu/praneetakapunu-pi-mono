@@ -168,11 +168,17 @@ export function convertResponsesMessages<TApi extends Api>(
 					const [callId, itemIdRaw] = toolCall.id.split("|");
 					let itemId: string | undefined = itemIdRaw;
 
-					// For different-model messages, set id to undefined to avoid pairing validation.
-					// OpenAI tracks which fc_xxx IDs were paired with rs_xxx reasoning items.
-					// By omitting the id, we avoid triggering that validation (like cross-provider does).
-					if (isDifferentModel && itemId?.startsWith("fc_")) {
-						itemId = undefined;
+					// Ensure itemId is properly formatted (max 64 chars, alphanumeric + underscore)
+					// OpenAI requires reasoning items to be paired with function_call items via matching IDs
+					if (itemId) {
+						itemId = itemId.replace(/[^a-zA-Z0-9_-]/g, "_");
+						if (itemId.length > 64) {
+							itemId = itemId.slice(0, 64);
+						}
+						// Ensure it starts with "fc_" for OpenAI's format
+						if (!itemId.startsWith("fc_")) {
+							itemId = `fc_${itemId}`;
+						}
 					}
 
 					output.push({
